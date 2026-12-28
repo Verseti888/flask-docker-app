@@ -2,10 +2,14 @@
 pipeline {
     agent any
 
+    environment {
+        DOCKER_IMAGE = 'verseti888/flask-docker-app'
+    }
+
     stages {
-        stage('Build') {
+        stage('Build Python Environment') {
             steps {
-                echo 'Building the Flask application...'
+                echo 'Installing Flask and pytest...'
 
                 sh '''
                     python3 -m venv .venv
@@ -14,9 +18,9 @@ pipeline {
             }
         }
 
-        stage('Test') {
+        stage('Test Application') {
             steps {
-                echo 'Testing the Flask application...'
+                echo 'Running automated tests...'
 
                 sh '''
                     .venv/bin/pytest test_app.py
@@ -24,23 +28,49 @@ pipeline {
             }
         }
 
-        stage('Deploy') {
+        stage('Build Docker Image') {
             steps {
-                echo 'Packaging the application...'
+                echo 'Building the Docker image...'
 
-                archiveArtifacts artifacts: 'app.py,requirements.txt,Dockerfile',
-                                 fingerprint: true
+                sh '''
+                    docker build -t $DOCKER_IMAGE:$BUILD_NUMBER .
+                    docker tag $DOCKER_IMAGE:$BUILD_NUMBER $DOCKER_IMAGE:latest
+                '''
+            }
+        }
+
+        stage('Push to Docker Hub') {
+            steps {
+                echo 'Logging in and pushing the image...'
+
+                withCredentials([
+                    usernamePassword(
+                        credentialsId: 'dockerhub-creds',
+                        usernameVariable: 'DOCKER_USER',
+                        passwordVariable: 'DOCKER_TOKEN'
+                    )
+                ]) {
+                    sh '''
+                        echo "$DOCKER_TOKEN" | docker login \
+                            -u "$DOCKER_USER" --password-stdin
+
+                        docker push $DOCKER_IMAGE:$BUILD_NUMBER
+                        docker push $DOCKER_IMAGE:latest
+
+                        docker logout
+                    '''
+                }
             }
         }
     }
 
     post {
         success {
-            echo 'CI/CD pipeline completed successfully!'
+            echo 'Build, test, and Docker Hub push completed successfully!'
         }
 
         failure {
-            echo 'Pipeline failed. Please check the console output.'
+            echo 'Pipeline failed. Check the console output.'
         }
     }
 }
