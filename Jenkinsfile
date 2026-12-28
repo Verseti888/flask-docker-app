@@ -7,25 +7,28 @@ pipeline {
         stage('Build') {
             steps {
                 echo 'Building the Flask application...'
-                sh 'python3 -m pip install -r requirements.txt'
+
+                sh '''
+                    python3 -m pip install -r requirements.txt
+                '''
             }
         }
 
         stage('Test') {
             steps {
                 echo 'Testing the Flask application...'
-                sh 'python3 -m pytest test_app.py'
+
+                sh '''
+                    python3 -m pytest test_app.py
+                '''
             }
         }
 
         stage('Deploy') {
             steps {
-                echo 'Deploying the application...'
-                sh '''
-                    mkdir -p deployment
-                    cp app.py requirements.txt deployment/
-                '''
-                archiveArtifacts artifacts: 'deployment/*',
+                echo 'Packaging the application for deployment...'
+
+                archiveArtifacts artifacts: 'app.py,requirements.txt,Dockerfile',
                                  fingerprint: true
             }
         }
@@ -37,7 +40,7 @@ pipeline {
         }
 
         failure {
-            echo 'Pipeline failed. Please review the logs.'
+            echo 'Pipeline failed. Please check the console output.'
         }
     }
 }
