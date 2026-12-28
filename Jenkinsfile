@@ -3,13 +3,13 @@ pipeline {
     agent any
 
     stages {
-
         stage('Build') {
             steps {
                 echo 'Building the Flask application...'
 
                 sh '''
-                    python3 -m pip install -r requirements.txt
+                    python3 -m venv .venv
+                    .venv/bin/pip install -r requirements.txt
                 '''
             }
         }
@@ -19,14 +19,14 @@ pipeline {
                 echo 'Testing the Flask application...'
 
                 sh '''
-                    python3 -m pytest test_app.py
+                    .venv/bin/pytest test_app.py
                 '''
             }
         }
 
         stage('Deploy') {
             steps {
-                echo 'Packaging the application for deployment...'
+                echo 'Packaging the application...'
 
                 archiveArtifacts artifacts: 'app.py,requirements.txt,Dockerfile',
                                  fingerprint: true
